@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>음성 수업 도우미 (Gemini + 클라우드 연동)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+:root{--bg:#eef3f3;--panel:#ffffff;--ink:#17262b;--muted:#5b6d72;--line:#cfdcdc;--accent:#0f8b8d;--accent-ink:#ffffff;--soft:#d9efef;--warn:#c2410c;--stage:#0e1a1d;--shade:rgba(8,20,22,.62);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1517;--panel:#13242a;--ink:#e6f1f1;--muted:#90a7ab;--line:#244047;--accent:#3cc7c9;--accent-ink:#06191b;--soft:#173a3f;--warn:#fb923c;--stage:#050b0c;--shade:rgba(0,0,0,.7)}}
+:root[data-theme="dark"]{--bg:#0b1517;--panel:#13242a;--ink:#e6f1f1;--muted:#90a7ab;--line:#244047;--accent:#3cc7c9;--accent-ink:#06191b;--soft:#173a3f;--warn:#fb923c;--stage:#050b0c;--shade:rgba(0,0,0,.7)}
+*,*::before,*::after{box-sizing:inherit}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;line-height:1.5}
+[hidden]{display:none!important}
+button,.btn{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:9px 14px;border-radius:8px;cursor:pointer;min-height:40px;display:inline-flex;align-items:center}
+button.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,.btn:focus-within,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#setup{max-width:840px;margin:0 auto;padding:20px 18px 48px}
+h1{font-size:1.45rem;margin:0 0 4px}h2{font-size:1.06rem;margin:22px 0 6px}
+.sub{color:var(--muted);font-size:.9rem}
+textarea{width:100%;min-height:280px;font:.88rem/1.55 ui-monospace,Menlo,Consolas,"Noto Sans KR",monospace;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px;resize:vertical}
+#sumBox{min-height:220px;font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+pre.codebox{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;overflow-x:auto;font-size:.8rem;line-height:1.5;color:var(--ink)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+#st{color:var(--muted);font-size:.9rem}
+input[type=text],input[type=password],input[type=url],select{font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px;width:100%}
+.grid{display:grid;gap:8px;grid-template-columns:1fr 1fr;margin-top:10px}@media (max-width:560px){.grid{grid-template-columns:1fr}}
+.trow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}.tn{font-weight:700;min-width:7em}.trow .sub{flex:1;min-width:120px}.trow.cur .tn::after{content:" · 현재";color:var(--accent);font-size:.8rem}
+details{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+summary{cursor:pointer;font-weight:700;font-size:.92rem}
+#cls{height:100%;display:flex;flex-direction:column}
+#body{flex:1;min-height:0;display:flex}#stage{min-width:0}
+#side{width:210px;flex:none;overflow-y:auto;background:var(--panel);border-left:1px solid var(--line);padding:8px;display:flex;flex-direction:column;gap:6px}
+#side h3{font-size:.85rem;margin:2px 4px 4px;color:var(--muted)}
+#side button{justify-content:flex-start;text-align:left;width:100%;min-height:38px;font-size:.95rem;padding:7px 10px}
+#side button.seen{background:var(--soft);border-color:var(--accent)}
+@media (max-width:700px){#side{width:128px}#side button{font-size:.82rem}}
+header{display:flex;align-items:center;gap:16px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.sec{font-weight:700;font-size:1.05rem}
+#stage{flex:1;min-height:0;background:var(--stage);display:flex;align-items:center;justify-content:center;overflow:hidden}
+footer{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--panel);border-top:1px solid var(--line);flex-wrap:wrap}
+#mic.on{background:var(--warn);border-color:var(--warn);color:#fff}
+.mst{font-size:.85rem;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.mst.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}.mst.wait{border-color:var(--warn);color:var(--warn)}
+.tr{flex:1;min-width:160px;color:var(--muted);font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tr em{font-style:normal;color:var(--accent);font-weight:700}
+.toast{position:fixed;left:50%;top:calc(76px + env(safe-area-inset-top,0px));transform:translateX(-50%);background:var(--accent);color:var(--accent-ink);padding:8px 16px;border-radius:999px;font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;z-index:6}.toast.show{opacity:1}
+#ov{position:fixed;inset:0;background:var(--shade);display:none;align-items:center;justify-content:center;padding:20px;z-index:5}#ov.show{display:flex}
+.card{background:var(--panel);border-radius:18px;max-width:760px;width:100%;max-height:100%;overflow:auto;padding:26px 30px;border-top:8px solid var(--accent)}
+.cn{font-size:2rem;font-weight:700;margin:0 0 10px}.cb{font-size:1.35rem;margin:0 0 10px}.ce{font-size:1.15rem;color:var(--muted);background:var(--bg);border-radius:10px;padding:10px 14px;margin:0}
+.cx{margin-top:14px;color:var(--muted);font-size:.85rem}
+</style>
+</head>
+<body>
+<section id="setup">
+  <h1>음성 수업 도우미</h1>
+  <div class="sub">PDF를 올리고 제미나이(Gemini)로 주요 내용 정리와 수업 설정을 만든 뒤 자유롭게 자료를 보세요. 크롬(Chrome)이나 엣지(Edge)에서 가장 잘 동작합니다.</div>
+
+  <h2>0. 제미나이(AI) 및 내 클라우드 연결</h2>
+  <div class="sub">내 클라우드 웹 앱 URL(Google Apps Script)이 입력되어 있으면 기기 보안 정책과 무관하게 Apps Script를 거쳐 Gemini API를 안정적으로 호출합니다.</div>
+  <div class="grid">
+    <input type="password" id="gemKey" placeholder="Gemini API 키 입력 (AIza...)" aria-label="Gemini API 키">
+    <select id="gemModel" aria-label="Gemini 모델 선택">
+      <option value="gemini-2.5-flash">gemini-2.5-flash (기본 추천)</option>
+      <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (빠름)</option>
+      <option value="gemini-2.5-pro">gemini-2.5-pro (심층 분석)</option>
+    </select>
+  </div>
+  <div class="grid">
+    <input type="url" id="cloudUrl" placeholder="내 클라우드 웹 앱 URL (https://script.google.com/macros/s/.../exec)" aria-label="내 클라우드 웹 앱 URL">
+    <div class="row" style="margin-top:0">
+      <button id="saveConn" class="pri">연결 정보 저장</button>
+      <button id="syncCloud">클라우드 동기화</button>
+    </div>
+  </div>
+  <div class="row"><span id="connMsg" class="sub"></span></div>
+  <details>
+    <summary>내 클라우드(Google Apps Script) 연동 코드 보기 (Gemini 중계 포함)</summary>
+    <div class="sub" style="margin:8px 0">Google Apps Script 웹 앱에 아래 코드를 반영한 뒤 <b>배포 → 배포 관리(새 버전)</b> 또는 <b>새 배포</b>를 진행해 주세요.</div>
+    <pre class="codebox">function doGet(e) {
+  return HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle('음성 수업 도우미')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
+}
+
+function doPost(e) {
+  const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+  const props = PropertiesService.getScriptProperties();
+  const raw = props.getProperty('LESSONS_V1');
+  const store = raw ? JSON.parse(raw) : {};
+
+  if (body.action === 'list') {
+    return jsonOut({ ok: true, lessons: Object.values(store) });
+  }
+  if (body.action === 'save' && body.lesson && body.lesson.id) {
+    store[body.lesson.id] = body.lesson;
+    props.setProperty('LESSONS_V1', JSON.stringify(store));
+    return jsonOut({ ok: true, lessons: Object.values(store) });
+  }
+  if (body.action === 'delete' && body.id) {
+    delete store[body.id];
+    props.setProperty('LESSONS_V1', JSON.stringify(store));
+    return jsonOut({ ok: true, lessons: Object.values(store) });
+  }
+  if (body.action === 'gemini') {
+    const apiKey = (body.apiKey || '').trim();
+    const model = (body.model || 'gemini-2.5-flash').trim();
+    const prompt = body.prompt || '';
+    if (!apiKey) {
+      return jsonOut({ ok: false, error: 'Gemini API 키가 입력되지 않았습니다.' });
+    }
+
+    const url =
+      'https://generativelanguage.googleapis.com/v1beta/models/' +
+      encodeURIComponent(model) +
+      ':generateContent?key=' +
+      encodeURIComponent(apiKey);
+
+    const res = UrlFetchApp.fetch(url, {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.3 }
+      }),
+      muteHttpExceptions: true
+    });
+
+    const code = res.getResponseCode();
+    const data = JSON.parse(res.getContentText() || '{}');
+    if (code < 200 || code >= 300) {
+      return jsonOut({
+        ok: false,
+        error: (data.error && data.error.message) || ('HTTP ' + code)
+      });
+    }
+
+    const parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
+    const text = parts.map(p => p.text || '').join('\n').trim();
+    return jsonOut({ ok: true, text: text });
+  }
+
+  return jsonOut({ ok: false, error: 'unknown action' });
+}
+
+function jsonOut(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}</pre>
+  </details>
+
+  <h2>저장된 자료</h2>
+  <div class="sub" id="sv">저장소를 확인하는 중…</div>
+  <div id="lib"></div>
+
+  <h2>1. 새 수업 자료(PDF)</h2>
+  <div class="sub">수업 자료 PDF 파일을 올려 주세요. PDF 파일은 이 기기에서 텍스트로 추출되어 제미나이 분석에 활용됩니다.</div>
+  <div class="row">
+    <label class="btn">PDF 선택<input type="file" id="f" accept="application/pdf" hidden></label>
+    <span id="st">선택된 파일 없음</span>
+  </div>
+
+  <h2>2. PDF 주요 내용 정리</h2>
+  <div class="sub">업로드한 PDF의 쪽별 텍스트를 바탕으로 핵심 요약, 흐름별 주요 내용, 중요 개념을 정리합니다.</div>
+  <div class="row">
+    <button id="sumBtn" class="pri" disabled>PDF 주요 내용 정리</button>
+    <button id="copySum">정리 내용 복사</button>
+    <span id="sumMsg" class="sub"></span>
+  </div>
+  <div class="row"><textarea id="sumBox" spellcheck="false" aria-label="PDF 주요 내용 정리" placeholder="PDF를 선택한 뒤 [PDF 주요 내용 정리] 버튼을 누르면 주요 내용이 여기에 정리됩니다."></textarea></div>
+
+  <h2>3. 수업 설정</h2>
+  <div class="sub">[구간] 이름 | 시작 | 끝 &nbsp; [키워드] 슬라이드번호: 말1, 말2 &nbsp; [용어] 이름 | 인식말1, 인식말2 | 설명 | 예시</div>
+  <div class="row"><textarea id="cfg" spellcheck="false" aria-label="수업 설정"></textarea></div>
+  <div class="row">
+    <button id="regen" class="pri" disabled>Gemini로 설정 다시 생성</button>
+    <button id="save">설정 저장</button>
+    <button id="go" class="pri" disabled>자료 보기</button>
+    <span id="msg" class="sub"></span>
+  </div>
+
+  <h2>4. 팝업 용어 직접 추가</h2>
+  <div class="sub">말하면 팝업으로 설명을 보여 줄 용어를 직접 등록합니다. 인식말은 쉼표로 여러 개 적을 수 있고, 비워 두면 용어 이름으로 인식합니다.</div>
+  <div class="grid">
+    <input type="text" id="tn" placeholder="용어 (예: 모음 조화)" aria-label="용어">
+    <input type="text" id="tk" placeholder="인식말 (예: 모음 조화, 모음조화)" aria-label="인식말">
+    <input type="text" id="td" placeholder="설명" aria-label="설명">
+    <input type="text" id="te" placeholder="예시 (선택)" aria-label="예시">
+  </div>
+  <div class="row"><button id="tadd" class="pri">용어 추가</button><span id="tmsg" class="sub"></span></div>
+
+  <h2>등록된 용어</h2><div id="tl"></div>
+</section>
+
+<section id="cls" hidden>
+  <header>
+    <div><div class="sec" id="secName"></div><div class="sub" id="secSub"></div></div>
+  </header>
+  <div id="body"><div id="stage"><canvas id="cv"></canvas></div><aside id="side" aria-label="팝업 용어 목록"></aside></div>
+  <footer>
+    <button id="mic">마이크 켜기</button>
+    <button id="prev">이전</button>
+    <button id="next">다음</button>
+    <button id="full">전체 화면</button>
+    <button id="sidebtn" aria-pressed="true">용어 목록</button>
+    <button id="back">설정</button>
+    <span class="mst off" id="mst">○ 마이크 꺼짐</span>
+    <div class="tr" id="tr">마이크가 꺼져 있습니다. 버튼을 눌러 켜세요.</div>
+  </footer>
+</section>
+
+<div class="toast" id="toast"></div>
+<div id="ov" role="dialog" aria-modal="true"><div class="card" id="card"></div></div>
+
+<script>
+const DEF=`[구간]
+도입 | 1 | 10
+국어의 변화 ① 중세 국어 | 11 | 13
+자료 탐구: 세종어제훈민정음 | 14 | 17
+국어의 변화 ② 현대 국어 | 18 | 19
+매체의 변화와 소통 문화 | 20 | 25
+정리 및 확인 | 26 | 30
+
+[키워드]
+2: 학습 목표
+3: 훈민정음
+4: 옛날 사람, 어떻게 소통
+5: 국어의 변화, 역사성
+7: 모음자, 아래아
+10: 학습 계획
+11: 핵심 질문
+13: 중세 국어의 특징, 모음 조화, 방점, 이어 적기, 끊어 적기
+14: 세종어제훈민정음
+16: 조사와 어미, 주격 조사
+17: 표기상, 의미의 이동, 의미의 축소, 의미의 확대
+18: 나룻배, 세로쓰기, 띄어쓰기
+19: 뉴스 대본, 신조어, 줄임말
+20: 매체의 변화
+21: 매체의 종류
+22: 텔레비전 뉴스, 인터넷 뉴스
+24: 개인 방송, SNS, 에스엔에스
+25: 가짜 뉴스, 악성 댓글
+27: 확인 문제
+29: 오늘 배운, 학습 정리
+
+[용어]
+모음 조화 | 모음 조화 | 양성 모음은 양성 모음끼리, 음성 모음은 음성 모음끼리 어울리는 현상입니다. | ‘아장아장 / 어정어정’, ‘깡충깡충 / 껑충껑충’
+방점 | 방점 | 글자 왼쪽에 점을 찍어 소리의 높낮이(성조)를 나타낸 표시입니다. | 점이 없으면 평성, 한 점은 거성, 두 점은 상성입니다.
+이어 적기 | 이어 적기, 연철 | 받침을 다음 음절의 첫소리로 옮겨 소리 나는 대로 적는 방법입니다. | ‘깊은’을 ‘기픈’으로 적음
+끊어 적기 | 끊어 적기, 분철 | 형태소를 구분해 본래 형태를 밝혀 적는 방법입니다. | ‘깊은’을 ‘깊-’과 ‘-은’으로 나누어 적음
+의미의 이동 | 의미의 이동, 어리석 | 단어의 의미가 다른 의미로 옮겨 가는 변화입니다. | ‘어리다’: 어리석다 → 나이가 적다
+의미의 축소 | 의미의 축소 | 단어의 의미 범위가 좁아지는 변화입니다. | ‘짐승’: 생명 있는 모든 존재 → 동물
+의미의 확대 | 의미의 확대 | 단어의 의미 범위가 넓어지는 변화입니다. | ‘다리’: 사람·동물의 다리 → 책상 다리 등
+가짜 뉴스 | 가짜 뉴스, 허위 정보 | 사실이 아닌 내용을 뉴스처럼 꾸민 정보입니다. | 출처와 근거를 확인하고 공유하기 전에 한 번 더 생각해야 합니다.`;
+
+const $=id=>document.getElementById(id);
+const norm=s=>String(s).toLowerCase().replace(/[^\w가-힣ㄱ-ㅎㅏ-ㅣ]/g,'');
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const MAXJUMP=8;
+
+let curId=null,curName='',fileBuf=null,fileDirty=false,st_t=null,active=false,isGenerating=false,isSummarizing=false;
+let pdf=null,N=0,cur=1,cfg=null,rec=null,listening=false,consumed={},last={},popT=null,busy=false,pend=0;
+let cloudLessons=[];
+
+// 연결 설정(Gemini API 키, 모델, 내 클라우드 URL)
+function loadConn(){
+  try{
+    const k=localStorage.getItem('geminiApiKey')||'';
+    const m=localStorage.getItem('geminiModel')||'gemini-2.5-flash';
+    const u=localStorage.getItem('cloudAppUrl')||'';
+    $('gemKey').value=k;
+    if(m)$('gemModel').value=m;
+    $('cloudUrl').value=u;
+  }catch(_){}
+}
+function getGemKey(){return ($('gemKey').value||'').trim()}
+function getGemModel(){return ($('gemModel').value||'gemini-2.5-flash').trim()}
+function getCloudUrl(){return ($('cloudUrl').value||'').trim()}
+
+$('saveConn').onclick=()=>{
+  try{
+    localStorage.setItem('geminiApiKey',getGemKey());
+    localStorage.setItem('geminiModel',getGemModel());
+    localStorage.setItem('cloudAppUrl',getCloudUrl());
+    $('connMsg').textContent='연결 정보를 저장했습니다.';
+  }catch(_){
+    $('connMsg').textContent='브라우저 저장소에 연결 정보를 저장하지 못했습니다.';
+  }
+};
+
+// 설정 저장/불러오기
+try{$('cfg').value=localStorage.getItem('lessonCfg')||DEF}catch(_){$('cfg').value=DEF}
+$('save').onclick=async()=>{
+  await saveLesson(true);
+  try{localStorage.setItem('lessonCfg',$('cfg').value)}catch(_){}
+  $('msg').textContent='설정을 저장했습니다.';
+};
+
+function parse(txt){
+  const o={secs:[],kw:{},terms:[]};
+  let m='';
+  txt.split('\n').forEach(l=>{
+    l=l.trim();
+    if(!l)return;
+    if(l[0]==='['){m=l;return}
+    if(m==='[구간]'){
+      const a=l.split('|').map(s=>s.trim());
+      if(a.length>=3){
+        const st=Math.max(1,parseInt(a[1],10)||1);
+        const en=Math.max(st,parseInt(a[2],10)||st);
+        o.secs.push([a[0],st,en]);
+      }
+    }else if(m==='[키워드]'){
+      const i=l.indexOf(':');
+      if(i>0){
+        const pg=parseInt(l.slice(0,i).trim(),10);
+        if(!Number.isNaN(pg)&&pg>0){
+          const kws=l.slice(i+1).split(',').map(norm).filter(Boolean);
+          if(kws.length)o.kw[pg]=(o.kw[pg]||[]).concat(kws);
+        }
+      }
+    }else if(m==='[용어]'){
+      const a=l.split('|').map(s=>s.trim());
+      if(a.length>=3){
+        const aliases=(a[1]||a[0]).split(',').map(norm).filter(Boolean);
+        o.terms.push([a[0],aliases.length?aliases:[norm(a[0])],a[2],a[3]||'']);
+      }
+    }
+  });
+  return o;
+}
+
+// PDF 불러오기
+if(window.pdfjsLib){
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+$('f').onchange=async e=>{
+  const f=e.target.files[0];
+  e.target.value='';
+  if(!f)return;
+  if(!window.pdfjsLib){
+    $('st').textContent='PDF 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.';
+    return;
+  }
+  $('st').textContent='불러오는 중…';
+  try{
+    const buf=await f.arrayBuffer();
+    const doc=await pdfjsLib.getDocument({data:new Uint8Array(buf.slice(0))}).promise;
+    fileBuf=buf;
+    pdf=doc;
+    N=pdf.numPages;
+    curId=String(Date.now());
+    curName=f.name.replace(/\.pdf$/i,'');
+    fileDirty=true;
+    await saveLesson(true);
+    $('st').textContent=f.name+' · '+N+'쪽';
+    $('go').disabled=false;
+    $('regen').disabled=false;
+    $('sumBtn').disabled=false;
+    await readTexts();
+    await summarizePdf();
+    await autoCfg();
+  }catch(err){
+    pdf=null;fileBuf=null;N=0;
+    $('go').disabled=true;$('regen').disabled=true;$('sumBtn').disabled=true;
+    $('st').textContent='PDF를 읽지 못했습니다. 암호가 걸려 있거나 손상된 파일인지 확인해 주세요.';
+  }
+};
+
+// PDF 텍스트 추출 및 Gemini 호출 (Apps Script 중계 우선 + 직접 호출 폴백)
+let pageTexts=[];
+async function readTexts(){
+  if(!pdf)return;
+  pageTexts=[];
+  for(let i=1;i<=N;i++){
+    const p=await pdf.getPage(i);
+    const c=await p.getTextContent();
+    pageTexts.push(c.items.map(x=>x.str).join(' ').replace(/\s+/g,' ').trim().slice(0,550));
+  }
+}
+
+function cleanCfg(t){return String(t).replace(/```[a-z]*\n?/gi,'').replace(/```/g,'').trim()}
+
+function fallbackSummary(){
+  if(!pageTexts.length)return '추출된 PDF 텍스트가 없습니다.';
+  const lines=['[핵심 요약]', '총 '+N+'쪽 분량의 PDF 자료입니다.'];
+  lines.push('', '[쪽별 주요 내용]');
+  pageTexts.forEach((t,i)=>{
+    const short=t.slice(0,120).trim();
+    lines.push((i+1)+'쪽: '+(short||'(텍스트 없음)'));
+  });
+  return lines.join('\n');
+}
+
+function fallbackCfg(){
+  if(N<=1){
+    return '[구간]\n전체 자료 | 1 | '+Math.max(1,N)+'\n\n[키워드]\n\n[용어]\n';
+  }
+  if(N===2){
+    return '[구간]\n앞부분 | 1 | 1\n뒷부분 | 2 | 2\n\n[키워드]\n\n[용어]\n';
+  }
+  const a=Math.max(1,Math.min(N-2,Math.round(N*.15)));
+  const b=Math.max(a+1,Math.min(N-1,Math.round(N*.85)));
+  let s='[구간]\n도입 | 1 | '+a+'\n전개 | '+(a+1)+' | '+b+'\n정리 | '+(b+1)+' | '+N+'\n\n[키워드]\n';
+  pageTexts.forEach((t,i)=>{
+    const k=t.split(' ').filter(w=>w.length>=2).slice(0,2).join(' ');
+    if(i>0&&k)s+=(i+1)+': '+k.replace(/[|:,]/g,' ')+'\n';
+  });
+  return s+'\n[용어]\n';
+}
+
+async function callGeminiDirect(key,model,prompt){
+  const url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent?key='+encodeURIComponent(key);
+  const res=await fetch(url,{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({
+      contents:[{role:'user',parts:[{text:prompt}]}],
+      generationConfig:{temperature:0.3}
+    })
+  });
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok){
+    const errMsg=(data.error&&data.error.message)||('HTTP '+res.status);
+    throw new Error(errMsg);
+  }
+  const parts=(((data.candidates||[])[0]||{}).content||{}).parts||[];
+  const text=parts.map(p=>p.text||'').join('\n').trim();
+  if(!text)throw new Error('EMPTY_RESPONSE');
+  return text;
+}
+
+async function callGemini(prompt){
+  const key=getGemKey();
+  if(!key)throw new Error('NO_KEY');
+  const model=getGemModel();
+  const cloudUrl=getCloudUrl();
+
+  if(cloudUrl){
+    try{
+      const r=await cloudReq({action:'gemini',apiKey:key,model:model,prompt:prompt});
+      if(r&&r.text)return r.text;
+      throw new Error('EMPTY_CLOUD_RESPONSE');
+    }catch(cloudErr){
+      try{
+        return await callGeminiDirect(key,model,prompt);
+      }catch(_){
+        throw cloudErr;
+      }
+    }
+  }
+  return await callGeminiDirect(key,model,prompt);
+}
+
+async function summarizePdf(){
+  if(isSummarizing||!pdf)return;
+  isSummarizing=true;
+  const btn=$('sumBtn');
+  btn.disabled=true;
+  try{if(!pageTexts.length)await readTexts()}catch(_){pageTexts=[]}
+
+  const key=getGemKey();
+  if(!key){
+    $('sumBox').value=fallbackSummary();
+    $('sumMsg').textContent='Gemini API 키가 없어 쪽별 기본 요약으로 채웠습니다.';
+    btn.disabled=false;isSummarizing=false;
+    return;
+  }
+
+  const via=getCloudUrl()?'내 클라우드 경유 · ':'';
+  $('sumMsg').textContent=via+'Gemini('+getGemModel()+')가 PDF 주요 내용을 정리하는 중입니다…';
+  const body=pageTexts.map((t,i)=>'['+(i+1)+'쪽] '+t).join('\n');
+  const prompt='다음은 자료 PDF의 쪽별 텍스트다. PDF의 주요 내용을 명확하고 읽기 쉽게 정리해라.\n\n포함 항목:\n1. 핵심 요약 (3~5문장)\n2. 주요 흐름 및 섹션별 핵심 내용 (쪽 번호 포함)\n3. 핵심 용어·개념 정리 (간단한 설명 포함)\n\n규칙:\n- PDF 텍스트와 교과 지식에 근거하고 없는 사실을 지어내지 마라.\n- 불필요한 인사말이나 코드 블록 기호는 쓰지 마라.\n- 총 쪽수: '+N+'\n\n'+body;
+
+  try{
+    const text=await callGemini(prompt);
+    $('sumBox').value=cleanCfg(text);
+    $('sumMsg').textContent='PDF 주요 내용 정리가 완료되었습니다.';
+    scheduleSave();
+  }catch(e){
+    $('sumBox').value=fallbackSummary();
+    const detail=e&&e.message&&e.message!=='NO_KEY'?' ('+e.message+')':'';
+    $('sumMsg').textContent='Gemini 요약에 실패해 기본 요약으로 채웠습니다.'+detail;
+  }
+  btn.disabled=false;
+  isSummarizing=false;
+}
+$('sumBtn').onclick=()=>{if(pdf)summarizePdf()};
+
+$('copySum').onclick=async()=>{
+  const txt=$('sumBox').value||'';
+  if(!txt.trim()){$('sumMsg').textContent='복사할 정리 내용이 없습니다.';return}
+  try{
+    await navigator.clipboard.writeText(txt);
+    $('sumMsg').textContent='정리 내용을 클립보드에 복사했습니다.';
+  }catch(_){
+    $('sumBox').select();
+    $('sumMsg').textContent='내용을 선택했습니다. 복사(Ctrl/Cmd+C 또는 길게 눌러 복사)해 주세요.';
+  }
+};
+
+async function autoCfg(){
+  if(isGenerating||!pdf)return;
+  isGenerating=true;
+  const btn=$('regen');
+  btn.disabled=true;
+  $('msg').textContent='PDF 내용을 읽는 중…';
+  try{if(!pageTexts.length)await readTexts()}catch(_){pageTexts=[]}
+
+  const key=getGemKey();
+  if(!key){
+    $('cfg').value=fallbackCfg();
+    $('msg').textContent='Gemini API 키가 입력되지 않아 기본 구성으로 채웠습니다. 0번 항목에 API 키를 넣고 다시 생성해 보세요.';
+    btn.disabled=false;isGenerating=false;renderTerms();
+    return;
+  }
+
+  const via=getCloudUrl()?'내 클라우드 경유 · ':'';
+  $('msg').textContent=via+'Gemini('+getGemModel()+')가 자료 이동·용어 설정을 만드는 중입니다…';
+  const body=pageTexts.map((t,i)=>'['+(i+1)+'쪽] '+t).join('\n');
+  const prompt='다음은 자료 PDF의 쪽별 텍스트다. 이를 바탕으로 자료 탐색 설정을 아래 형식으로만 출력해라. 설명, 머리말, 코드 블록 표시는 쓰지 마라.\n\n형식:\n[구간]\n이름 | 시작쪽 | 끝쪽\n\n[키워드]\n쪽번호: 말1, 말2\n\n[용어]\n이름 | 인식말1, 인식말2 | 설명 | 예시\n\n규칙:\n- 구간은 4~7개(전체 쪽수가 적으면 쪽수에 맞게)이고 1쪽부터 '+N+'쪽까지 빠짐없이 이어진다.\n- 키워드는 쪽마다 1~3개로, 해당 쪽을 보여 줄 때 말할 법한 짧은 표현이다. 여러 쪽에 공통으로 나오는 흔한 말은 피하고 그 쪽에서만 쓰는 말을 고른다. 텍스트가 거의 없는 쪽은 생략한다.\n- 용어는 자료에 꼭 필요한 개념 10~25개다. 설명은 1~2문장, 예시는 짧게 쓴다. 쪽의 내용과 교과 지식에 근거하고 확실하지 않은 내용은 쓰지 마라.\n- 인식말은 음성 인식으로 잡힐 표현(띄어쓰기 변형, 비슷한 말)을 2~3개 쓰고, 흔한 한 단어 단독 사용은 피한다.\n- 항목 안에서 | 문자는 구분용으로만 쓴다.\n- 총 쪽수: '+N+'\n\n'+body;
+
+  try{
+    const text=await callGemini(prompt);
+    $('cfg').value=cleanCfg(text);
+    $('msg').textContent='Gemini 분석이 완료되었습니다. 내용을 확인한 뒤 저장하거나 자료 보기를 시작하세요.';
+    renderTerms();
+    scheduleSave();
+  }catch(e){
+    $('cfg').value=fallbackCfg();
+    const detail=e&&e.message&&e.message!=='NO_KEY'?' ('+e.message+')':'';
+    $('msg').textContent='Gemini 생성에 실패해 기본 구성으로 채웠습니다.'+detail;
+    renderTerms();
+  }
+  btn.disabled=false;
+  isGenerating=false;
+}
+$('regen').onclick=()=>{if(pdf)autoCfg()};
+
+// 팝업 용어 직접 등록
+const c1=s=>String(s).replace(/[|\n\r]/g,' / ').trim();
+function termSec(){
+  const L=$('cfg').value.split('\n');
+  const s=L.findIndex(l=>l.trim()==='[용어]');
+  if(s<0)return{L,s:-1,e:-1};
+  let e=L.findIndex((l,i)=>i>s&&l.trim()[0]==='[');
+  if(e<0)e=L.length;
+  return{L,s,e};
+}
+function renderTerms(){
+  const {L,s,e}=termSec(),box=$('tl');
+  box.innerHTML='';
+  if(s<0){box.textContent='[용어] 섹션이 없습니다.';return}
+  for(let i=s+1;i<e;i++){
+    const l=L[i].trim();
+    if(!l)continue;
+    const a=l.split('|').map(x=>x.trim());
+    const r=document.createElement('div');r.className='trow';
+    const n=document.createElement('span');n.className='tn';n.textContent=a[0];
+    const k=document.createElement('span');k.className='sub';k.textContent=a[1]||'';
+    const pv=document.createElement('button');pv.textContent='미리보기';pv.onclick=()=>show([a[0],[],a[2]||'',a[3]||'']);
+    const dl=document.createElement('button');dl.textContent='삭제';
+    dl.onclick=()=>{
+      const t=termSec();
+      t.L.splice(i,1);
+      $('cfg').value=t.L.join('\n');
+      renderTerms();
+      scheduleSave();
+    };
+    r.append(n,k,pv,dl);
+    box.appendChild(r);
+  }
+  if(!box.children.length)box.textContent='등록된 용어가 없습니다.';
+}
+$('tadd').onclick=()=>{
+  const n=c1($('tn').value),d=c1($('td').value);
+  if(!n||!d){$('tmsg').textContent='용어와 설명을 입력해 주세요.';return}
+  const line=n+' | '+(c1($('tk').value)||n)+' | '+d+' | '+c1($('te').value);
+  const t=termSec(),L=t.L;
+  if(t.s<0){L.push('','[용어]',line)}
+  else{
+    let p=t.e;
+    while(p-1>t.s&&!L[p-1].trim())p--;
+    L.splice(p,0,line);
+  }
+  $('cfg').value=L.join('\n');
+  ['tn','tk','td','te'].forEach(i=>{$(i).value=''});
+  renderTerms();
+  scheduleSave();
+  $('tmsg').textContent='“'+n+'” 용어를 추가했습니다.';
+};
+let cfgInputT=null;
+$('cfg').addEventListener('input',()=>{
+  clearTimeout(cfgInputT);
+  cfgInputT=setTimeout(()=>{renderTerms();scheduleSave()},250);
+});
+$('sumBox').addEventListener('input',()=>scheduleSave());
+renderTerms();
+
+// 저장소: IndexedDB + 내 클라우드(Apps Script)
+const DB={db:null};
+function idb(){
+  return new Promise((res,rej)=>{
+    if(DB.db)return res(DB.db);
+    let r;
+    try{r=indexedDB.open('lessonApp',1)}catch(e){return rej(e)}
+    r.onupgradeneeded=()=>{
+      r.result.createObjectStore('lessons',{keyPath:'id'});
+      r.result.createObjectStore('files',{keyPath:'id'});
+    };
+    r.onsuccess=()=>{DB.db=r.result;res(DB.db)};
+    r.onerror=()=>rej(r.error);
+  });
+}
+async function tx(mode,fn){
+  const d=await idb();
+  return new Promise((res,rej)=>{
+    const t=d.transaction(['lessons','files'],mode);
+    const q=fn(t.objectStore('lessons'),t.objectStore('files'));
+    t.oncomplete=()=>res(q&&q.result);
+    t.onerror=()=>rej(t.error);
+    t.onabort=()=>rej(t.error);
+  });
+}
+async function cloudReq(payload){
+  const url=getCloudUrl();
+  if(!url)return null;
+  const res=await fetch(url,{
+    method:'POST',
+    headers:{'Content-Type':'text/plain;charset=utf-8'},
+    body:JSON.stringify(payload)
+  });
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok||data.ok===false)throw new Error(data.error||('HTTP '+res.status));
+  return data;
+}
+
+function scheduleSave(){clearTimeout(st_t);st_t=setTimeout(()=>saveLesson(false),700)}
+
+async function saveLesson(syncNow){
+  if(!curId)return;
+  const meta={
+    id:curId,
+    name:curName||'제목 없는 자료',
+    cfg:$('cfg').value,
+    summary:$('sumBox').value,
+    pages:N||0,
+    upd:Date.now()
+  };
+  let localOk=false;
+  if(fileBuf){
+    try{
+      await tx('readwrite',(l,f)=>{
+        l.put(meta);
+        if(fileDirty)f.put({id:curId,buf:fileBuf});
+      });
+      fileDirty=false;
+      localOk=true;
+    }catch(_){}
+  }
+  let cloudOk=false;
+  if(getCloudUrl()&&(syncNow||!localOk)){
+    try{
+      const r=await cloudReq({action:'save',lesson:meta});
+      if(r&&Array.isArray(r.lessons))cloudLessons=r.lessons;
+      cloudOk=true;
+    }catch(_){}
+  }
+  const timeStr=new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});
+  if(localOk&&cloudOk)$('sv').textContent='기기 + 내 클라우드에 저장됨 · '+timeStr;
+  else if(cloudOk)$('sv').textContent='내 클라우드에 저장됨 · '+timeStr;
+  else if(localOk)$('sv').textContent='이 기기에 저장됨 · '+timeStr;
+  else $('sv').textContent='저장소 상태를 확인해 주세요.';
+  await renderLib();
+}
+
+async function syncCloud(){
+  const url=getCloudUrl();
+  if(!url){$('connMsg').textContent='먼저 내 클라우드 웹 앱 URL을 입력해 주세요.';return}
+  $('connMsg').textContent='내 클라우드와 동기화 중…';
+  try{
+    const r=await cloudReq({action:'list'});
+    cloudLessons=Array.isArray(r.lessons)?r.lessons:[];
+    if(curId){
+      const curMeta={id:curId,name:curName||'자료',cfg:$('cfg').value,summary:$('sumBox').value,pages:N||0,upd:Date.now()};
+      const sr=await cloudReq({action:'save',lesson:curMeta});
+      if(sr&&Array.isArray(sr.lessons))cloudLessons=sr.lessons;
+    }
+    await renderLib();
+    $('connMsg').textContent='클라우드 동기화 완료 ('+cloudLessons.length+'개 자료)';
+  }catch(e){
+    $('connMsg').textContent='클라우드 동기화 실패: '+(e&&e.message||'연결 오류');
+  }
+}
+$('syncCloud').onclick=syncCloud;
+
+async function renderLib(){
+  const box=$('lib');
+  let localList=[];
+  try{localList=(await tx('readonly',l=>l.getAll()))||[]}catch(_){}
+  const map=new Map();
+  localList.forEach(m=>map.set(m.id,{...m,_local:true}));
+  cloudLessons.forEach(c=>{
+    const prev=map.get(c.id);
+    if(!prev||(c.upd||0)>=(prev.upd||0)){
+      map.set(c.id,{...(prev||{}),...c,_cloud:true});
+    }else{
+      map.set(c.id,{...prev,_cloud:true});
+    }
+  });
+  const list=Array.from(map.values()).sort((x,y)=>(y.upd||0)-(x.upd||0));
+  box.innerHTML='';
+  if(!list.length){box.textContent='저장된 자료가 없습니다. PDF를 올리면 자동으로 저장됩니다.';return}
+  list.forEach(m=>{
+    const r=document.createElement('div');r.className='trow'+(m.id===curId?' cur':'');
+    const n=document.createElement('span');n.className='tn';n.textContent=m.name;
+    const tag=m._cloud&&m._local?'[기기·클라우드]':(m._cloud?'[클라우드]':'[기기]');
+    const d=document.createElement('span');d.className='sub';
+    d.textContent=tag+' · '+new Date(m.upd||Date.now()).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+    const o=document.createElement('button');o.textContent='불러오기';o.onclick=()=>loadLesson(m.id,m);
+    const x=document.createElement('button');x.textContent='삭제';
+    x.onclick=async()=>{
+      if(x.dataset.c){
+        try{await tx('readwrite',(l,f)=>{l.delete(m.id);f.delete(m.id)})}catch(_){}
+        if(getCloudUrl()){
+          try{
+            const dr=await cloudReq({action:'delete',id:m.id});
+            if(dr&&Array.isArray(dr.lessons))cloudLessons=dr.lessons;
+          }catch(_){}
+        }
+        if(m.id===curId){
+          curId=null;fileBuf=null;pdf=null;N=0;pageTexts=[];
+          $('go').disabled=true;$('regen').disabled=true;$('sumBtn').disabled=true;
+          $('st').textContent='선택된 파일 없음';
+        }
+        renderLib();
+      }else{
+        x.dataset.c='1';x.textContent='정말 삭제';
+        setTimeout(()=>{if(x.isConnected){x.dataset.c='';x.textContent='삭제'}},3000);
+      }
+    };
+    r.append(n,d,o,x);
+    box.appendChild(r);
+  });
+}
+
+async function loadLesson(id,hintMeta){
+  try{
+    $('msg').textContent='자료를 불러오는 중…';
+    let m=null,f=null;
+    try{
+      m=await tx('readonly',l=>l.get(id));
+      f=await tx('readonly',(l,s)=>s.get(id));
+    }catch(_){}
+    const src=m||hintMeta||cloudLessons.find(x=>x.id===id);
+    if(!src){$('msg').textContent='저장된 자료를 찾지 못했습니다.';return}
+    $('cfg').value=src.cfg||DEF;
+    $('sumBox').value=src.summary||'';
+    curId=src.id;curName=src.name||'자료';
+    if(f&&f.buf&&window.pdfjsLib){
+      fileBuf=f.buf;fileDirty=false;
+      pdf=await pdfjsLib.getDocument({data:new Uint8Array(fileBuf.slice(0))}).promise;
+      N=pdf.numPages;
+      pageTexts=[];
+      $('go').disabled=false;$('regen').disabled=false;$('sumBtn').disabled=false;
+      $('st').textContent=curName+' · '+N+'쪽';
+      $('msg').textContent='“'+curName+'” 자료와 PDF를 불러왔습니다.';
+    }else{
+      fileBuf=null;pdf=null;N=src.pages||0;pageTexts=[];
+      $('go').disabled=true;$('regen').disabled=true;$('sumBtn').disabled=true;
+      $('st').textContent='PDF 파일이 이 기기에 없습니다. 1번에서 같은 PDF를 다시 선택해 주세요.';
+      $('msg').textContent='“'+curName+'” 설정을 불러왔습니다. 슬라이드 보기를 위해 PDF를 선택해 주세요.';
+    }
+    renderTerms();
+    renderLib();
+  }catch(_){
+    $('msg').textContent='자료를 불러오지 못했습니다.';
+  }
+}
+
+(async()=>{
+  loadConn();
+  try{
+    let localList=[];
+    try{localList=(await tx('readonly',l=>l.getAll()))||[]}catch(_){}
+    if(getCloudUrl()){
+      try{
+        const r=await cloudReq({action:'list'});
+        if(r&&Array.isArray(r.lessons))cloudLessons=r.lessons;
+      }catch(_){}
+    }
+    await renderLib();
+    const merged=[...localList,...cloudLessons].sort((x,y)=>(y.upd||0)-(x.upd||0));
+    if(merged.length){
+      await loadLesson(merged[0].id,merged[0]);
+      $('sv').textContent='저장된 자료를 불러왔습니다.';
+    }else{
+      $('sv').textContent='아직 저장된 자료가 없습니다. PDF를 올리면 자동 저장됩니다.';
+    }
+  }catch(_){
+    $('sv').textContent='저장소를 확인하지 못했습니다.';
+  }
+})();
+
+// 화면 그리기
+let renderTask=null;
+async function draw(n){
+  if(!pdf)return;
+  if(busy){pend=n;return}
+  busy=true;
+  try{
+    if(renderTask){try{renderTask.cancel()}catch(_){}}
+    const p=await pdf.getPage(n);
+    const b=$('stage');
+    const v0=p.getViewport({scale:1});
+    const bw=Math.max(100,b.clientWidth);
+    const bh=Math.max(100,b.clientHeight);
+    const s=Math.min(bw/v0.width,bh/v0.height);
+    const d=window.devicePixelRatio||1;
+    const v=p.getViewport({scale:s*d});
+    const c=$('cv');
+    c.width=Math.floor(v.width);
+    c.height=Math.floor(v.height);
+    c.style.width=Math.floor(v.width/d)+'px';
+    c.style.height=Math.floor(v.height/d)+'px';
+    renderTask=p.render({canvasContext:c.getContext('2d'),viewport:v});
+    await renderTask.promise;
+  }catch(_){
+  }finally{
+    renderTask=null;
+    busy=false;
+    if(pend&&pend!==n){const x=pend;pend=0;draw(x)}
+    else pend=0;
+  }
+}
+function toast(m){
+  const t=$('toast');
+  t.textContent=m;
+  t.classList.add('show');
+  clearTimeout(toast.h);
+  toast.h=setTimeout(()=>t.classList.remove('show'),1400);
+}
+const secOf=n=>cfg?cfg.secs.findIndex(s=>n>=s[1]&&n<=s[2]):-1;
+function go(n,why){
+  if(!N)return;
+  n=Math.max(1,Math.min(N,n));
+  if(n!==cur){
+    cur=n;
+    draw(n);
+    if(why)toast('슬라이드 '+n+' · '+why);
+  }
+  render();
+}
+function render(){
+  const i=secOf(cur),s=i>=0?cfg.secs[i]:null;
+  $('secName').textContent=s?s[0]:'구간 미지정';
+  $('secSub').textContent='슬라이드 '+cur+' / '+N;
+}
+
+// 팝업
+function show(t){
+  $('card').innerHTML='<div class="cn">'+esc(t[0])+'</div><p class="cb">'+esc(t[2])+'</p>'+(t[3]?'<p class="ce">'+esc(t[3])+'</p>':'')+'<div class="cx">“닫기”라고 말하거나 배경을 누르면 닫힙니다.</div>';
+  $('ov').classList.add('show');
+  clearTimeout(popT);
+  popT=setTimeout(closePop,30000);
+}
+function closePop(){clearTimeout(popT);$('ov').classList.remove('show')}
+$('ov').onclick=e=>{if(e.target===$('ov'))closePop()};
+
+// 오른쪽 용어 목록
+function pop(k){
+  if(!cfg||!cfg.terms[k])return;
+  show(cfg.terms[k]);
+  const b=document.getElementById('sdt'+k);
+  if(b)b.classList.add('seen');
+}
+function renderSide(){
+  const s=$('side');
+  s.innerHTML='';
+  const h=document.createElement('h3');
+  h.textContent='팝업 용어 ('+cfg.terms.length+')';
+  s.appendChild(h);
+  cfg.terms.forEach((t,k)=>{
+    const b=document.createElement('button');
+    b.id='sdt'+k;b.textContent=t[0];
+    b.onclick=()=>pop(k);
+    s.appendChild(b);
+  });
+  if(!cfg.terms.length){
+    const p=document.createElement('div');
+    p.className='sub';p.textContent='등록된 용어가 없습니다.';
+    s.appendChild(p);
+  }
+}
+$('sidebtn').onclick=()=>{
+  $('side').hidden=!$('side').hidden;
+  $('sidebtn').setAttribute('aria-pressed',String(!$('side').hidden));
+  if(pdf)draw(cur);
+};
+
+// 음성 처리
+function handle(text,idx){
+  if(!cfg)return;
+  const raw=norm(text);
+  const prevConsumed=consumed[idx]||0;
+  const part=raw.slice(prevConsumed);
+  if(!part)return;
+
+  let m,end=0;
+  if(/닫기|닫아/.test(part)){closePop();consumed[idx]=raw.length;return}
+  if((m=part.match(/(\d{1,3})번슬라이드|슬라이드(\d{1,3})번?/))){
+    go(+(m[1]||m[2]),'명령');
+    consumed[idx]=raw.length;
+    return;
+  }
+  if(/다음슬라이드/.test(part)){go(cur+1,'다음');consumed[idx]=raw.length;return}
+  if(/이전슬라이드/.test(part)){go(cur-1,'이전');consumed[idx]=raw.length;return}
+
+  for(let n=cur+1;n<=Math.min(N,cur+MAXJUMP);n++){
+    let hit=null;
+    for(const k of (cfg.kw[n]||[])){
+      const p=part.indexOf(k);
+      if(p>=0){hit=p+k.length;break}
+    }
+    if(hit!==null){
+      go(n,'키워드');
+      end=Math.max(end,hit);
+      break;
+    }
+  }
+
+  let best=null;
+  cfg.terms.forEach((t,k)=>t[1].forEach(w=>{
+    const p=part.lastIndexOf(w);
+    if(p>=0&&(!best||p+w.length>best.e))best={k,e:p+w.length};
+  }));
+  if(best){
+    end=Math.max(end,best.e);
+    const now=Date.now();
+    if(!last[best.k]||now-last[best.k]>5000){
+      last[best.k]=now;
+      pop(best.k);
+    }
+  }
+  if(end>0)consumed[idx]=prevConsumed+end;
+}
+
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let restartT=null;
+if(!SR){
+  $('mic').disabled=true;
+  $('tr').textContent='이 브라우저는 음성 인식을 지원하지 않습니다. 크롬(Chrome)이나 엣지(Edge)로 열어 주세요.';
+}else{
+  rec=new SR();
+  rec.lang='ko-KR';
+  rec.continuous=true;
+  rec.interimResults=true;
+  rec.onstart=()=>{
+    consumed={};active=true;setMic();
+    $('tr').textContent='듣고 있습니다. 말씀해 보세요.';
+  };
+  rec.onresult=e=>{
+    let l='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      l=e.results[i][0].transcript;
+      handle(l,i);
+      if(e.results[i].isFinal)delete consumed[i];
+    }
+    $('tr').innerHTML='<em>인식</em> '+esc(l);
+  };
+  rec.onerror=e=>{
+    const c=e.error;
+    const M={
+      'not-allowed':'마이크 권한이 없습니다. 주소창의 자물쇠에서 마이크를 허용하거나 새 탭에서 열어 주세요.',
+      'service-not-allowed':'이 환경에서는 음성 인식을 쓸 수 없습니다. 새 탭에서 열어 주세요.',
+      'audio-capture':'마이크를 찾을 수 없습니다. 기기에 마이크가 연결되어 있는지 확인해 주세요.',
+      'network':'음성 인식 서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.',
+      'no-speech':'소리가 들리지 않습니다. 마이크 가까이에서 말씀해 보세요.'
+    };
+    if(c==='aborted')return;
+    if(M[c])$('tr').textContent=M[c];
+    if(c==='not-allowed'||c==='service-not-allowed'||c==='audio-capture'){
+      listening=false;active=false;setMic();
+    }
+  };
+  rec.onend=()=>{
+    active=false;setMic();
+    if(listening){
+      clearTimeout(restartT);
+      restartT=setTimeout(()=>{
+        if(listening){try{rec.start()}catch(_){}}
+      },250);
+    }
+  };
+}
+function setMic(){
+  const b=$('mic'),c=$('mst'),st=!listening?'off':(active?'on':'wait');
+  b.classList.toggle('on',listening);
+  b.textContent=listening?'마이크 끄기':'마이크 켜기';
+  c.className='mst '+st;
+  c.textContent=st==='on'?'● 마이크 켜짐 · 듣는 중':st==='wait'?'● 연결 중…':'○ 마이크 꺼짐';
+}
+$('mic').onclick=()=>{
+  if(!rec)return;
+  listening=!listening;active=false;setMic();
+  clearTimeout(restartT);
+  if(listening){
+    $('tr').textContent='마이크를 켜는 중… 권한을 묻는 창이 나오면 허용해 주세요.';
+    try{rec.start()}catch(_){}
+  }else{
+    try{rec.stop()}catch(_){}
+    $('tr').textContent='마이크가 꺼져 있습니다. 버튼을 눌러 켜세요.';
+  }
+};
+
+// 화면 전환과 버튼
+$('go').onclick=()=>{
+  if(!pdf||!N){$('msg').textContent='먼저 PDF 파일을 선택해 주세요.';return}
+  cfg=parse($('cfg').value);
+  last={};
+  renderSide();
+  $('setup').hidden=true;
+  $('cls').hidden=false;
+  cur=1;
+  draw(1);
+  render();
+};
+$('back').onclick=()=>{
+  listening=false;active=false;setMic();
+  clearTimeout(restartT);
+  if(rec){try{rec.stop()}catch(_){}}
+  closePop();
+  $('cls').hidden=true;
+  $('setup').hidden=false;
+};
+$('prev').onclick=()=>go(cur-1);
+$('next').onclick=()=>go(cur+1);
+$('full').onclick=()=>{
+  const d=document.documentElement;
+  if(document.fullscreenElement)document.exitFullscreen();
+  else if(d.requestFullscreen)d.requestFullscreen();
+};
+let resizeT=null;
+addEventListener('resize',()=>{
+  clearTimeout(resizeT);
+  resizeT=setTimeout(()=>{if(pdf&&!$('cls').hidden)draw(cur)},120);
+});
+document.addEventListener('keydown',e=>{
+  if($('cls').hidden)return;
+  if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '){
+    e.preventDefault();
+    go(cur+1);
+  }else if(e.key==='ArrowLeft'||e.key==='PageUp'){
+    e.preventDefault();
+    go(cur-1);
+  }else if(e.key==='Escape'){
+    closePop();
+  }
+});
+</script>
+</body>
+</html>
