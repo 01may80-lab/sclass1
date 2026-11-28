@@ -28,7 +28,12 @@ pre.codebox{background:var(--panel);border:1px solid var(--line);border-radius:1
 #st{color:var(--muted);font-size:.9rem}
 input[type=text],input[type=password],input[type=url],select{font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px;width:100%}
 .grid{display:grid;gap:8px;grid-template-columns:1fr 1fr;margin-top:10px}@media (max-width:560px){.grid{grid-template-columns:1fr}}
-.trow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}.tn{font-weight:700;min-width:7em}.trow .sub{flex:1;min-width:120px}.trow.cur .tn::after{content:" · 현재";color:var(--accent);font-size:.8rem}
+.trow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}
+.tinfo{flex:1;min-width:180px}
+.tn{font-weight:700;margin-right:6px}
+.tdesc{color:var(--muted);font-size:.86rem;margin-top:2px}
+.trow.cur .tn::after{content:" · 현재";color:var(--accent);font-size:.8rem}
+.trow.editing{background:var(--soft);border-radius:8px;padding:8px}
 details{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
 summary{cursor:pointer;font-weight:700;font-size:.92rem}
 #cls{height:100%;display:flex;flex-direction:column}
@@ -182,17 +187,23 @@ function jsonOut(obj) {
     <span id="msg" class="sub"></span>
   </div>
 
-  <h2>4. 팝업 용어 직접 추가</h2>
-  <div class="sub">말하면 팝업으로 설명을 보여 줄 용어를 직접 등록합니다. 인식말은 쉼표로 여러 개 적을 수 있고, 비워 두면 용어 이름으로 인식합니다.</div>
+  <h2 id="termFormTitle">4. 팝업 용어 추가 / 수정</h2>
+  <div class="sub">새 용어를 추가하거나, 아래 <b>등록된 용어</b>에서 [수정] 버튼을 눌러 기존 설명과 예시를 직접 고칠 수 있습니다.</div>
   <div class="grid">
     <input type="text" id="tn" placeholder="용어 (예: 모음 조화)" aria-label="용어">
     <input type="text" id="tk" placeholder="인식말 (예: 모음 조화, 모음조화)" aria-label="인식말">
     <input type="text" id="td" placeholder="설명" aria-label="설명">
     <input type="text" id="te" placeholder="예시 (선택)" aria-label="예시">
   </div>
-  <div class="row"><button id="tadd" class="pri">용어 추가</button><span id="tmsg" class="sub"></span></div>
+  <div class="row">
+    <button id="tadd" class="pri">용어 추가</button>
+    <button id="tcancel" hidden>수정 취소</button>
+    <span id="tmsg" class="sub"></span>
+  </div>
 
-  <h2>등록된 용어</h2><div id="tl"></div>
+  <h2>등록된 용어</h2>
+  <div class="sub">제미나이가 추출한 용어와 직접 추가한 용어 모두 [수정] 버튼으로 설명을 바꿀 수 있습니다.</div>
+  <div id="tl"></div>
 </section>
 
 <section id="cls" hidden>
@@ -264,6 +275,7 @@ const MAXJUMP=8;
 let curId=null,curName='',fileBuf=null,fileDirty=false,st_t=null,active=false,isGenerating=false,isSummarizing=false;
 let pdf=null,N=0,cur=1,cfg=null,rec=null,listening=false,consumed={},last={},popT=null,busy=false,pend=0;
 let cloudLessons=[];
+let editTermLine=-1;
 
 // 연결 설정(Gemini API 키, 모델, 내 클라우드 URL)
 function loadConn(){
@@ -355,6 +367,7 @@ $('f').onchange=async e=>{
     curId=String(Date.now());
     curName=f.name.replace(/\.pdf$/i,'');
     fileDirty=true;
+    resetTermEdit(true);
     await saveLesson(true);
     $('st').textContent=f.name+' · '+N+'쪽';
     $('go').disabled=false;
@@ -514,7 +527,7 @@ async function autoCfg(){
   if(!key){
     $('cfg').value=fallbackCfg();
     $('msg').textContent='Gemini API 키가 입력되지 않아 기본 구성으로 채웠습니다. 0번 항목에 API 키를 넣고 다시 생성해 보세요.';
-    btn.disabled=false;isGenerating=false;renderTerms();
+    btn.disabled=false;isGenerating=false;resetTermEdit(true);renderTerms();
     return;
   }
 
@@ -527,12 +540,14 @@ async function autoCfg(){
     const text=await callGemini(prompt);
     $('cfg').value=cleanCfg(text);
     $('msg').textContent='Gemini 분석이 완료되었습니다. 내용을 확인한 뒤 저장하거나 자료 보기를 시작하세요.';
+    resetTermEdit(true);
     renderTerms();
     scheduleSave();
   }catch(e){
     $('cfg').value=fallbackCfg();
     const detail=e&&e.message&&e.message!=='NO_KEY'?' ('+e.message+')':'';
     $('msg').textContent='Gemini 생성에 실패해 기본 구성으로 채웠습니다.'+detail;
+    resetTermEdit(true);
     renderTerms();
   }
   btn.disabled=false;
@@ -540,7 +555,7 @@ async function autoCfg(){
 }
 $('regen').onclick=()=>{if(pdf)autoCfg()};
 
-// 팝업 용어 직접 등록
+// 팝업 용어 추가 및 직접 수정
 const c1=s=>String(s).replace(/[|\n\r]/g,' / ').trim();
 function termSec(){
   const L=$('cfg').value.split('\n');
@@ -550,6 +565,30 @@ function termSec(){
   if(e<0)e=L.length;
   return{L,s,e};
 }
+function resetTermEdit(clearInputs){
+  editTermLine=-1;
+  $('tadd').textContent='용어 추가';
+  $('tcancel').hidden=true;
+  if(clearInputs)['tn','tk','td','te'].forEach(id=>{$(id).value=''});
+}
+function startTermEdit(lineIdx,parts){
+  editTermLine=lineIdx;
+  $('tn').value=parts[0]||'';
+  $('tk').value=parts[1]||'';
+  $('td').value=parts[2]||'';
+  $('te').value=parts[3]||'';
+  $('tadd').textContent='수정 저장';
+  $('tcancel').hidden=false;
+  $('tmsg').textContent='“'+(parts[0]||'')+'” 용어를 수정하는 중입니다. 내용을 고친 뒤 [수정 저장]을 누르세요.';
+  renderTerms();
+  $('termFormTitle').scrollIntoView({behavior:'smooth',block:'center'});
+  $('td').focus();
+}
+$('tcancel').onclick=()=>{
+  resetTermEdit(true);
+  $('tmsg').textContent='수정을 취소했습니다.';
+  renderTerms();
+};
 function renderTerms(){
   const {L,s,e}=termSec(),box=$('tl');
   box.innerHTML='';
@@ -558,19 +597,37 @@ function renderTerms(){
     const l=L[i].trim();
     if(!l)continue;
     const a=l.split('|').map(x=>x.trim());
-    const r=document.createElement('div');r.className='trow';
+    const r=document.createElement('div');
+    r.className='trow'+(editTermLine===i?' editing':'');
+
+    const info=document.createElement('div');
+    info.className='tinfo';
+    const top=document.createElement('div');
     const n=document.createElement('span');n.className='tn';n.textContent=a[0];
-    const k=document.createElement('span');k.className='sub';k.textContent=a[1]||'';
-    const pv=document.createElement('button');pv.textContent='미리보기';pv.onclick=()=>show([a[0],[],a[2]||'',a[3]||'']);
+    const k=document.createElement('span');k.className='sub';k.textContent=a[1]?'('+a[1]+')':'';
+    top.append(n,k);
+    const desc=document.createElement('div');
+    desc.className='tdesc';
+    desc.textContent=(a[2]||'')+(a[3]?' · 예: '+a[3]:'');
+    info.append(top,desc);
+
+    const ed=document.createElement('button');ed.textContent='수정';
+    ed.onclick=()=>startTermEdit(i,a);
+
+    const pv=document.createElement('button');pv.textContent='미리보기';
+    pv.onclick=()=>show([a[0],[],a[2]||'',a[3]||'']);
+
     const dl=document.createElement('button');dl.textContent='삭제';
     dl.onclick=()=>{
+      if(editTermLine===i)resetTermEdit(true);
+      else if(editTermLine>i)editTermLine--;
       const t=termSec();
       t.L.splice(i,1);
       $('cfg').value=t.L.join('\n');
       renderTerms();
       scheduleSave();
     };
-    r.append(n,k,pv,dl);
+    r.append(info,ed,pv,dl);
     box.appendChild(r);
   }
   if(!box.children.length)box.textContent='등록된 용어가 없습니다.';
@@ -580,22 +637,30 @@ $('tadd').onclick=()=>{
   if(!n||!d){$('tmsg').textContent='용어와 설명을 입력해 주세요.';return}
   const line=n+' | '+(c1($('tk').value)||n)+' | '+d+' | '+c1($('te').value);
   const t=termSec(),L=t.L;
-  if(t.s<0){L.push('','[용어]',line)}
-  else{
+  const wasEditing=editTermLine>=0&&editTermLine>t.s&&editTermLine<t.e;
+  if(wasEditing){
+    L[editTermLine]=line;
+  }else if(t.s<0){
+    L.push('','[용어]',line);
+  }else{
     let p=t.e;
     while(p-1>t.s&&!L[p-1].trim())p--;
     L.splice(p,0,line);
   }
   $('cfg').value=L.join('\n');
-  ['tn','tk','td','te'].forEach(i=>{$(i).value=''});
+  resetTermEdit(true);
   renderTerms();
   scheduleSave();
-  $('tmsg').textContent='“'+n+'” 용어를 추가했습니다.';
+  $('tmsg').textContent=wasEditing?'“'+n+'” 용어 설명을 수정했습니다.':'“'+n+'” 용어를 추가했습니다.';
 };
 let cfgInputT=null;
 $('cfg').addEventListener('input',()=>{
   clearTimeout(cfgInputT);
-  cfgInputT=setTimeout(()=>{renderTerms();scheduleSave()},250);
+  cfgInputT=setTimeout(()=>{
+    if(editTermLine>=0)resetTermEdit(false);
+    renderTerms();
+    scheduleSave();
+  },250);
 });
 $('sumBox').addEventListener('input',()=>scheduleSave());
 renderTerms();
@@ -760,6 +825,7 @@ async function loadLesson(id,hintMeta){
     $('cfg').value=src.cfg||DEF;
     $('sumBox').value=src.summary||'';
     curId=src.id;curName=src.name||'자료';
+    resetTermEdit(true);
     if(f&&f.buf&&window.pdfjsLib){
       fileBuf=f.buf;fileDirty=false;
       pdf=await pdfjsLib.getDocument({data:new Uint8Array(fileBuf.slice(0))}).promise;
