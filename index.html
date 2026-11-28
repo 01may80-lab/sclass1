@@ -45,7 +45,7 @@ summary{cursor:pointer;font-weight:700;font-size:.92rem}
 @media (max-width:700px){#side{width:128px}#side button{font-size:.82rem}}
 header{display:flex;align-items:center;gap:16px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
 .sec{font-weight:700;font-size:1.05rem}
-#stage{flex:1;min-height:0;background:var(--stage);display:flex;align-items:center;justify-content:center;overflow:hidden}
+#stage{flex:1;min-height:0;background:var(--stage);display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 footer{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--panel);border-top:1px solid var(--line);flex-wrap:wrap}
 #mic.on{background:var(--warn);border-color:var(--warn);color:#fff}
 .mst{font-size:.85rem;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
@@ -925,6 +925,30 @@ function render(){
   $('secName').textContent=s?s[0]:'구간 미지정';
   $('secSub').textContent='슬라이드 '+cur+' / '+N;
 }
+
+// 터치 스와이프로 슬라이드 이동
+let touchStartX=0,touchStartY=0,touchTracking=false;
+$('stage').addEventListener('touchstart',e=>{
+  if(!pdf||$('cls').hidden||$('ov').classList.contains('show'))return;
+  if(e.touches.length!==1)return;
+  touchStartX=e.touches[0].clientX;
+  touchStartY=e.touches[0].clientY;
+  touchTracking=true;
+},{passive:true});
+$('stage').addEventListener('touchend',e=>{
+  if(!touchTracking)return;
+  touchTracking=false;
+  if(!pdf||$('cls').hidden||$('ov').classList.contains('show'))return;
+  const t=e.changedTouches[0];
+  if(!t)return;
+  const dx=t.clientX-touchStartX;
+  const dy=t.clientY-touchStartY;
+  if(Math.abs(dx)>=50&&Math.abs(dx)>Math.abs(dy)*1.25){
+    if(dx<0)go(cur+1,'다음');
+    else go(cur-1,'이전');
+  }
+},{passive:true});
+$('stage').addEventListener('touchcancel',()=>{touchTracking=false},{passive:true});
 
 // 팝업
 function show(t){
